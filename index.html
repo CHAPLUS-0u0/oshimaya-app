@@ -619,9 +619,20 @@
 <div id="dashboard-view" style="display:none; width:100%; max-width:800px; margin: 0 auto; background: rgba(255,255,255,0.9); border-radius:12px; padding:30px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); text-align: left;">
   <h2 style="color:var(--primary-color); margin-bottom:15px; border-bottom:2px dashed #f472b6; padding-bottom:10px;">🌟 SNS投稿 承認ダッシュボード</h2>
   <p style="font-size:14px; margin-bottom:20px; color:#555; line-height: 1.6;">
-    AIが毎晩自動生成した記事がここにストックされます。<br>
-    内容を確認して修正し、「✅ 承認する」を押すと、指定した時間にThreadsへ自動投稿されます。
+    AIが自動生成した記事がここにストックされます。<br>
+    内容を確認して「まとめて承認して予約」を押すと、決まった時間に1件ずつ、順番にThreadsへ自動投稿されます。
   </p>
+  <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:12px; margin-bottom:16px;">
+    <div id="dash-summary" style="font-size:13px; font-weight:bold; color:#065f46; margin-bottom:8px;"></div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+      <button id="dash-select-all-btn" type="button" style="padding:6px 12px; border:1px solid #6ee7b7; background:#fff; border-radius:6px; cursor:pointer; font-weight:bold;">☑ 問題ない記事を全部選ぶ</button>
+      <button id="dash-select-clear-btn" type="button" style="padding:6px 12px; border:1px solid #cbd5e1; background:#fff; border-radius:6px; cursor:pointer;">選択を外す</button>
+      <button id="dash-bulk-queue-btn" type="button" disabled style="padding:8px 14px; border:none; background:#10b981; color:#fff; border-radius:6px; cursor:pointer; font-weight:bold; opacity:0.5;">✅ まとめて承認して予約（0件）</button>
+    </div>
+    <label style="display:block; margin-top:10px; font-size:12px; color:#555;">🔑 合言葉（GASに設定した場合に入力。このブラウザにだけ保存されます）
+      <input id="dash-pass-input" type="password" autocomplete="off" style="padding:4px 8px; border:1px solid #cbd5e1; border-radius:4px; margin-left:6px;">
+    </label>
+  </div>
   <button id="dash-reload-btn" class="secondary-btn" style="margin-bottom:20px; font-size:14px; padding:8px 16px; background-color: #fce7f3; border-color: #fbcfe8;">🔄 スプレッドシートから最新データを取得</button>
   <div id="dash-loading" style="display:none; text-align:center; padding:40px; font-size: 1.2rem; color: #db2777;">
     ⏳ データを読み込み中...
@@ -636,7 +647,7 @@
 </div>
 <!-- カスタムスクリプト群 -->
 <script src="image_assets.js?v=15"></script>
-<script src="script.js?v=16"></script>
+<script src="script.js?v=17"></script>
 <script>
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {

@@ -48,7 +48,7 @@ const COL_COUNT = 13;
 
 // 状態（D列）
 const ST = {
-  WAIT_REVIEW: 'AI承認待ち', APPROVED_LEGACY: '承認済み', QUEUED: '投稿待ち', POSTING: '投稿中',
+  WAIT_REVIEW: 'AI承認待ち', WAIT_REVIEW_OLD: '未承認', APPROVED_LEGACY: '承認済み', QUEUED: '投稿待ち', POSTING: '投稿中',
   POSTED: '投稿済み', FAILED: '投稿失敗', CHECK: '要確認', BOTU: 'ボツ'
 };
 
@@ -214,6 +214,32 @@ function parseMembers_(str) {
   return parts;
 }
 
+// 文中の「KIN 123」のうち、2人のメンバーの値ではない番号を返す（空配列＝問題なし）
+function findBadKin_(text, members) {
+  const allowed = members.map(function (m) { return MEMBER_KIN[m]; });
+  const bad = [];
+  const re = /KIN\s*[:：]?\s*(\d{1,3})/gi;
+  let m;
+  while ((m = re.exec(String(text || ''))) !== null) {
+    const n = Number(m[1]);
+    if (allowed.indexOf(n) < 0 && bad.indexOf(n) < 0) bad.push(n);
+  }
+  return bad;
+}
+
+// 投稿してはいけない理由を返す（空文字＝投稿してよい）
+function postBlockReason_(text, membersStr) {
+  if (!text) return '投稿文が空です';
+  const len = countThreadsLength_(text);
+  if (len > THREADS_LIMIT) return '文字数オーバー（' + len + '文字／上限' + THREADS_LIMIT + '）';
+  const members = parseMembers_(membersStr);
+  if (members) {
+    const bad = findBadKin_(text, members);
+    if (bad.length) return 'KINが表と違います（' + bad.join(', ') + '）';
+  }
+  return '';
+}
+
 // 記事の問題点を調べる（空配列＝問題なし）
 function validateEpisode_(ep, recentTitles) {
   const problems = [];
@@ -225,15 +251,7 @@ function validateEpisode_(ep, recentTitles) {
     problems.push('sns_post_text または episode_summary が空');
   }
   if (members && ep.sns_post_text) {
-    const allowed = members.map(function (m) { return MEMBER_KIN[m]; });
-    const bad = [];
-    const re = /KIN\s*[:：]?\s*(\d{1,3})/gi;
-    const all = String(ep.sns_post_text) + ' ' + String(ep.image_scene || '');
-    let m;
-    while ((m = re.exec(all)) !== null) {
-      const n = Number(m[1]);
-      if (allowed.indexOf(n) < 0 && bad.indexOf(n) < 0) bad.push(n);
-    }
+    const bad = findBadKin_(String(ep.sns_post_text) + ' ' + String(ep.image_scene || ''), members);
     if (bad.length) {
       problems.push('表にないKIN番号（' + bad.join(', ') + '）が書かれている。' + members.map(function (x) { return x + 'は KIN ' + MEMBER_KIN[x]; }).join('、') + ' だけを使うこと');
     }
@@ -503,9 +521,8 @@ function autoPostNext() {
       const title = String(values[idx][COL.TITLE - 1] || '');
 
       // 投稿前のチェック：投稿できない記事は失敗にして、次の記事へ進む
-      const len = countThreadsLength_(text);
-      if (!text || len > THREADS_LIMIT) {
-        const reason = !text ? '投稿文が空です' : '文字数オーバー（' + len + '文字／上限' + THREADS_LIMIT + '）';
+      const reason = postBlockReason_(text, values[idx][COL.MEMBERS - 1]);
+      if (reason) {
         sheet.getRange(row, COL.STATUS).setValue(ST.FAILED);
         sheet.getRange(row, COL.RESULT).setValue(reason);
         notify_('投稿できない記事がありました（行' + row + '）', '行' + row + '「' + title + '」: ' + reason + '\nダッシュボードで直してから、もう一度承認してください。');
@@ -642,10 +659,10 @@ function doPost(e) {
       ids.forEach(function (id) {
         if (!id || id < 2 || id > sheet.getLastRow()) { skipped.push({ rowId: id, reason: '行が見つかりません' }); return; }
         const status = String(sheet.getRange(id, COL.STATUS).getValue()).trim();
-        if ([ST.WAIT_REVIEW, ST.FAILED].indexOf(status) < 0) { skipped.push({ rowId: id, reason: '状態が「' + status + '」のため対象外' }); return; }
+        if ([ST.WAIT_REVIEW, ST.WAIT_REVIEW_OLD, ST.FAILED].indexOf(status) < 0) { skipped.push({ rowId: id, reason: '状態が「' + status + '」のため対象外' }); return; }
         const text = String(texts[id] !== undefined ? texts[id] : sheet.getRange(id, COL.TEXT).getValue()).trim();
-        const len = countThreadsLength_(text);
-        if (!text || len > THREADS_LIMIT) { skipped.push({ rowId: id, reason: '文字数オーバー（' + len + '文字）' }); return; }
+        const reason = postBlockReason_(text, sheet.getRange(id, COL.MEMBERS).getValue());
+        if (reason) { skipped.push({ rowId: id, reason: reason }); return; }
         if (texts[id] !== undefined) sheet.getRange(id, COL.TEXT).setValue(text);
         sheet.getRange(id, COL.STATUS).setValue(ST.QUEUED);
         sheet.getRange(id, COL.RESULT).setValue('');

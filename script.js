@@ -1291,10 +1291,113 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    // ---------- ダッシュボード共通の部品 ----------
+    const PASS_KEY = 'oshi_maya_pass';
+    const QUEUEABLE = ['AI承認待ち', '未承認', '投稿失敗'];
+
+    // シートの文字をそのままHTMLにすると画面を乗っ取られるおそれがあるので、必ず変換してから差し込む
+    const escapeHtml = (s) => String(s === undefined || s === null ? '' : s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+    // Threadsの文字数（絵文字は多めに数える）。GASの countThreadsLength_ と同じ数え方
+    const threadsLength = (text) => {
+        let n = 0;
+        for (const ch of String(text || '')) {
+            const cp = ch.codePointAt(0);
+            if (cp >= 0x1F000) n += 4;
+            else if ((cp >= 0x2600 && cp <= 0x27BF) || cp === 0x2B50 || cp === 0x2764 || cp === 0xFE0F || cp === 0x200D) n += 3;
+            else n += 1;
+        }
+        return n;
+    };
+
+    // 予約してはいけない理由（空文字＝予約してよい）
+    const postBlockReason = (text, membersRaw) => {
+        const t = String(text || '').trim();
+        if (!t) return '投稿文が空です';
+        const len = threadsLength(t);
+        if (len > 500) return `${len - 500}文字オーバー（Threadsは500文字まで）`;
+        const members = String(membersRaw || '').split('&').map(s => s.trim()).map(n => oshiData[n]);
+        if (members.length === 2 && members[0] && members[1]) {
+            const allowed = members.map(m => m.kin);
+            const bad = [...t.matchAll(/KIN\s*[:：]?\s*(\d{1,3})/gi)].map(m => Number(m[1])).filter(n => !allowed.includes(n));
+            if (bad.length) return `KINが表と違います（${[...new Set(bad)].join(', ')}。正しくは ${members.map(m => m.name + '=' + m.kin).join('、')}）`;
+        }
+        return '';
+    };
+
+    // GASへの書き込み。合言葉があれば一緒に送り、返事を読んで返す
+    async function gasPost(body) {
+        const pass = localStorage.getItem(PASS_KEY) || '';
+        const response = await fetch(GAS_URL, { method: 'POST', body: JSON.stringify(pass ? { ...body, pass } : body) });
+        const data = JSON.parse(await response.text());
+        if (data.error) throw new Error(data.error);
+        return data;
+    }
+
+    // ---------- まとめて承認の操作欄 ----------
+    const passInput = document.getElementById('dash-pass-input');
+    const bulkBtn = document.getElementById('dash-bulk-queue-btn');
+    const selectAllBtn = document.getElementById('dash-select-all-btn');
+    const clearBtn = document.getElementById('dash-select-clear-btn');
+
+    function updateBulkCount() {
+        if (!bulkBtn) return;
+        const n = dashCardsContainer.querySelectorAll('input.q-check:checked').length;
+        bulkBtn.textContent = `✅ まとめて承認して予約（${n}件）`;
+        bulkBtn.disabled = n === 0;
+        bulkBtn.style.opacity = n === 0 ? '0.5' : '1';
+    }
+
+    // 予約を送る（1件でもまとめてでも同じ）。texts は画面で直した文だけ
+    async function queueRows(rowIds) {
+        const texts = {};
+        rowIds.forEach(id => {
+            const ta = document.getElementById('sns-text-' + id);
+            if (ta && ta.value !== ta.defaultValue) texts[id] = ta.value;
+        });
+        const data = await gasPost({ action: 'queue', rowIds: rowIds.map(Number), texts });
+        if (!Array.isArray(data.queued)) {
+            alert('予約できませんでした。\nGASがまだ古いコードのままです。新しいコードを貼って「新バージョン」でデプロイしてください。\n（今回は何も変わっていません）');
+            return;
+        }
+        let msg = `${data.queued.length}件を予約しました。決まった時間に、順番にThreadsへ投稿されます。`;
+        if (data.skipped && data.skipped.length) {
+            msg += `\n\n予約できなかったもの（${data.skipped.length}件）：\n` + data.skipped.map(s => `行${s.rowId}：${s.reason}`).join('\n');
+        }
+        alert(msg);
+        loadDashboardData();
+    }
+
+    if (passInput) {
+        passInput.value = localStorage.getItem(PASS_KEY) || '';
+        passInput.addEventListener('change', () => localStorage.setItem(PASS_KEY, passInput.value.trim()));
+    }
+    if (selectAllBtn) selectAllBtn.addEventListener('click', () => {
+        dashCardsContainer.querySelectorAll('input.q-check:not(:disabled)').forEach(c => { c.checked = true; });
+        updateBulkCount();
+    });
+    if (clearBtn) clearBtn.addEventListener('click', () => {
+        dashCardsContainer.querySelectorAll('input.q-check').forEach(c => { c.checked = false; });
+        updateBulkCount();
+    });
+    if (bulkBtn) bulkBtn.addEventListener('click', async () => {
+        const ids = [...dashCardsContainer.querySelectorAll('input.q-check:checked')].map(c => c.getAttribute('data-row'));
+        if (!ids.length) return;
+        if (!confirm(`${ids.length}件を予約します。\n決まった時間に、順番にThreadsへ公開されます。内容は確認しましたか？`)) return;
+        bulkBtn.disabled = true;
+        try {
+            await queueRows(ids);
+        } catch (error) {
+            alert('予約に失敗しました。\n詳細: ' + error.message);
+        }
+        updateBulkCount();
+    });
+
     // データ読み込み
 
     if(dashReloadBtn) {
-        dashReloadBtn.addEventListener('click', loadDashboardData);
+        dashReloadBtn.addEventListener('click', () => loadDashboardData());
     }
 
     async function loadDashboardData(isBackgroundPrefetch = false) {
@@ -1380,9 +1483,14 @@ document.addEventListener('DOMContentLoaded', () => {
         dashCardsContainer.innerHTML = '';
 
         if(!data || data.length === 0) {
-            dashCardsContainer.innerHTML = '<p style="text-align:center; color:#888;">現在、承認待ちの記事はありません✨</p>';
+            dashCardsContainer.innerHTML = '<p style="text-align:center; color:#888;">現在、表示する記事はありません✨</p>';
+            updateBulkCount();
             return;
         }
+
+        const countOf = (list) => data.filter(d => list.includes(d.status)).length;
+        const summary = document.getElementById('dash-summary');
+        if (summary) summary.textContent = `承認待ち ${countOf(['AI承認待ち', '未承認'])}件 ／ 投稿待ち（予約中） ${countOf(['投稿待ち'])}件 ／ 要対応 ${countOf(['投稿失敗', '要確認'])}件`;
 
         // 降順（新しいものが上）にする
         data.reverse().forEach(item => {
@@ -1731,20 +1839,29 @@ AIっぽい演出があれば、
                 }
             }
 
+            const status = item.status || 'AI承認待ち';
+            const statusColor = { '投稿待ち': '#2563eb', '投稿中': '#2563eb', '承認済み': '#10b981', '投稿失敗': '#dc2626', '要確認': '#dc2626' }[status] || '#f59e0b';
+            const canQueue = QUEUEABLE.includes(status);
+            const blockReason = canQueue ? postBlockReason(item.snsText, item.targetMembers) : '';
+            const btnStyle = 'padding:6px 12px; color:white; border:none; border-radius:4px; cursor:pointer; font-weight:bold;';
+
             card.innerHTML = `
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; border-bottom:1px solid #eee; padding-bottom:10px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px; border-bottom:1px solid #eee; padding-bottom:10px;">
                     <div style="font-size:12px; color:#666;">
-                        <span style="display:inline-block; background:#f472b6; color:white; padding:2px 6px; border-radius:4px; font-weight:bold; margin-right:5px;">行: ${item.rowId}</span>
-                        予定日時: ${timeStr}
+                        ${canQueue ? `<label style="margin-right:8px; font-weight:bold; color:#047857; cursor:pointer;"><input type="checkbox" class="q-check" data-row="${Number(item.rowId)}" ${blockReason ? 'disabled' : ''}> まとめて承認に入れる</label>` : ''}
+                        <span style="display:inline-block; background:#f472b6; color:white; padding:2px 6px; border-radius:4px; font-weight:bold; margin-right:5px;">行: ${Number(item.rowId)}</span>
+                        予定日時: ${escapeHtml(timeStr)}
                     </div>
-                    <div style="font-size:12px; font-weight:bold; color:${item.status === '承認済み' ? '#10b981' : '#f59e0b'};">
-                        ステータス: ${item.status || '未承認'}
+                    <div style="font-size:12px; font-weight:bold; color:${statusColor};">
+                        ステータス: ${escapeHtml(status)}
                     </div>
                 </div>
-                
+                <div id="block-reason-${Number(item.rowId)}" style="display:${blockReason ? 'block' : 'none'}; background:#fef2f2; color:#b91c1c; border:1px solid #fecaca; border-radius:4px; padding:8px; font-size:12px; font-weight:bold; margin-bottom:10px;">${blockReason ? '⚠️ このままでは予約できません：' + escapeHtml(blockReason) : ''}</div>
+                ${item.result && ['投稿失敗', '要確認'].includes(status) ? `<div style="background:#fff7ed; color:#9a3412; border:1px solid #fed7aa; border-radius:4px; padding:8px; font-size:12px; margin-bottom:10px;">投稿の結果：${escapeHtml(item.result)}${status === '要確認' ? '<br>Threadsを見て、下の「投稿されていた」か「投稿されていない」を押してください。' : ''}</div>` : ''}
+
                 <div style="margin-bottom:10px;">
                     <label style="font-size:12px; font-weight:bold; color:#555;">画像生成用プロンプト (ChatGPT等へコピペ用)</label>
-                    <textarea id="img-prompt-${item.rowId}" style="width:100%; height:120px; padding:8px; border:1px solid #ccc; border-radius:4px; font-family:inherit; resize:vertical;">${promptText}</textarea>
+                    <textarea id="img-prompt-${item.rowId}" style="width:100%; height:120px; padding:8px; border:1px solid #ccc; border-radius:4px; font-family:inherit; resize:vertical;">${escapeHtml(promptText)}</textarea>
                     <button class="dash-action-btn copy-prompt-btn" data-row="${item.rowId}" style="margin-top:5px; padding:4px 8px; background:#8b5cf6; color:white; border:none; border-radius:4px; cursor:pointer; font-size:12px; font-weight:bold;">📋 プロンプトをコピー</button>
                     ${refImagesHtml ? `
                     <div style="margin-top:8px; background:#faf5ff; padding:8px; border-radius:6px; border:1px dashed #d8b4fe;">
@@ -1765,30 +1882,47 @@ AIっぽい演出があれば、
                 <div style="margin-bottom:10px;">
                     <label style="font-size:12px; font-weight:bold; color:#555;">Threads用テキスト (B列)</label>
                     <span id="sns-count-${item.rowId}" style="display:block; text-align:right; font-size:12px; font-weight:bold; color:#555; margin-bottom:4px;"></span>
-                    <textarea id="sns-text-${item.rowId}" style="width:100%; height:120px; padding:8px; border:1px solid #ccc; border-radius:4px; font-family:inherit; resize:vertical;">${item.snsText}</textarea>
+                    <textarea id="sns-text-${item.rowId}" data-members="${escapeHtml(item.targetMembers)}" style="width:100%; height:120px; padding:8px; border:1px solid #ccc; border-radius:4px; font-family:inherit; resize:vertical;">${escapeHtml(item.snsText)}</textarea>
                 </div>
 
-                <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:10px;">
+                <div style="display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap; margin-top:10px;">
                     <!-- 古い画像生成ボタンは非表示にします -->
                     <!-- <button class="dash-action-btn gen-img-btn" ...>🖼️ 画像を生成＆ダウンロード</button> -->
-                    <button class="dash-action-btn botu-btn" data-row="${item.rowId}" style="padding:6px 12px; background:#ef4444; color:white; border:none; border-radius:4px; cursor:pointer; font-weight:bold;">🗑️ ボツ</button>
-                    <button class="dash-action-btn save-btn" data-row="${item.rowId}" style="padding:6px 12px; background:#3b82f6; color:white; border:none; border-radius:4px; cursor:pointer; font-weight:bold;">💾 上書き保存</button>
-                    <button class="dash-action-btn approve-btn" data-row="${item.rowId}" style="padding:6px 12px; background:#10b981; color:white; border:none; border-radius:4px; cursor:pointer; font-weight:bold;">✅ 承認する (投稿予約)</button>
+                    <button class="dash-action-btn botu-btn" data-row="${item.rowId}" data-status="${escapeHtml(status)}" style="${btnStyle} background:#ef4444;">🗑️ ボツ</button>
+                    <button class="dash-action-btn save-btn" data-row="${item.rowId}" data-status="${escapeHtml(status)}" style="${btnStyle} background:#3b82f6;">💾 上書き保存</button>
+                    ${status === '投稿待ち' ? `<button class="dash-action-btn unqueue-btn" data-row="${item.rowId}" style="${btnStyle} background:#64748b;">⏸ 予約を取り消す</button>` : ''}
+                    ${status === '要確認' ? `<button class="dash-action-btn posted-btn" data-row="${item.rowId}" style="${btnStyle} background:#0f766e;">投稿されていた</button>
+                    <button class="dash-action-btn requeue-btn" data-row="${item.rowId}" style="${btnStyle} background:#b45309;">投稿されていない（予約し直す）</button>` : ''}
+                    <button class="dash-action-btn approve-btn" data-row="${item.rowId}" data-status="${escapeHtml(status)}" style="${btnStyle} background:#a855f7;">🖼️ 画像つきで今すぐ投稿（Make経由）</button>
+                    ${canQueue ? `<button class="dash-action-btn queue-btn" data-row="${item.rowId}" style="${btnStyle} background:#10b981;">✅ 承認して予約</button>` : ''}
                 </div>
             `;
             dashCardsContainer.appendChild(card);
         });
+        dashCardsContainer.querySelectorAll('input.q-check').forEach(c => c.addEventListener('change', updateBulkCount));
+        updateBulkCount();
 
         // 投稿文の文字数カウンター（Threadsは500文字まで。超えたら赤く表示）
         document.querySelectorAll('textarea[id^="sns-text-"]').forEach(textarea => {
             const counter = document.getElementById('sns-count-' + textarea.id.replace('sns-text-', ''));
             if (!counter) return;
+            const rowId = textarea.id.replace('sns-text-', '');
             const updateCount = () => {
-                const len = textarea.value.length;
+                const len = threadsLength(textarea.value);
                 counter.textContent = len > 500
                     ? "⚠️ " + len + "文字：" + (len - 500) + "文字オーバー。Threadsは500文字までなので、削ってから承認してください"
                     : len + " / 500文字";
                 counter.style.color = len > 500 ? '#ef4444' : '#555';
+                // 直した内容に合わせて、予約できるかどうかも更新する
+                const check = dashCardsContainer.querySelector(`input.q-check[data-row="${rowId}"]`);
+                const box = document.getElementById('block-reason-' + rowId);
+                if (!check || !box) return;
+                const reason = postBlockReason(textarea.value, textarea.getAttribute('data-members'));
+                check.disabled = !!reason;
+                if (reason) check.checked = false;
+                box.style.display = reason ? 'block' : 'none';
+                box.textContent = reason ? '⚠️ このままでは予約できません：' + reason : '';
+                updateBulkCount();
             };
             textarea.addEventListener('input', updateCount);
             updateCount();
@@ -2018,40 +2152,30 @@ AIっぽい演出があれば、
             if (btn.classList.contains('gen-img-btn') || btn.classList.contains('copy-prompt-btn')) return;
 
             btn.addEventListener('click', async (e) => {
-                const rowId = e.target.getAttribute('data-row');
-                const snsText = document.getElementById(`sns-text-${rowId}`).value;
-                
-                let actionStatus = "";
-                if(e.target.classList.contains('botu-btn')) actionStatus = "ボツ";
-                else if(e.target.classList.contains('approve-btn')) actionStatus = "承認済み";
-                else if(e.target.classList.contains('save-btn')) actionStatus = "未承認"; // 単なる保存
+                const button = e.currentTarget;
+                const rowId = button.getAttribute('data-row');
+                const textarea = document.getElementById(`sns-text-${rowId}`);
+                const snsText = textarea.value;
+                const currentStatus = button.getAttribute('data-status') || 'AI承認待ち';
+                const has = (cls) => button.classList.contains(cls);
 
-                if(actionStatus === "ボツ") {
-                    if(!confirm("この記事をボツ（削除扱い）にしてもよろしいですか？")) return;
-                }
-
-                // 「承認済み」なら、ネット通信を始める前に画像の添付をチェックする
-                // （ここで弾かないと、画像が無いのにステータスだけ「承認済み」になってしまう）
+                // 画像つき即時投稿（Make経由）は、通信を始める前に文章と画像をチェックする
                 let base64Image = null;
-                if (actionStatus === "承認済み") {
-                    // Threadsは1投稿500文字まで。超えるとBuffer側で400エラーになるので送る前に止める
-                    const THREADS_MAX_LENGTH = 500;
-                    if (snsText.length > THREADS_MAX_LENGTH) {
-                        alert("投稿文が長すぎます（" + snsText.length + "文字）。\nThreadsは" + THREADS_MAX_LENGTH + "文字までなので、" + (snsText.length - THREADS_MAX_LENGTH) + "文字以上削ってから承認してください。");
-                        return;
-                    }
+                if (has('approve-btn')) {
+                    const reason = postBlockReason(snsText, textarea.getAttribute('data-members'));
+                    if (reason) { alert('このままでは投稿できません。\n' + reason); return; }
                     const uploadInput = document.getElementById('img-upload-' + rowId);
                     if (!uploadInput || !uploadInput.files || !uploadInput.files[0]) {
-                        alert("Make(Threads)へ投稿するための画像が添付されていません！\n上に表示されたプロンプトを使ってAIで画像を生成し、ファイルをアップロードしてから承認してください。");
+                        alert("画像が添付されていません。\n上のプロンプトで画像を作ってアップロードしてから押してください。\n（文章だけを予約する場合は「✅ 承認して予約」を押してください）");
                         return;
                     }
-                    const file = uploadInput.files[0];
+                    if (!confirm('今すぐ、画像つきでThreadsに公開します（Make経由）。よろしいですか？')) return;
                     const reader = new FileReader();
                     try {
                         base64Image = await new Promise((resolve, reject) => {
                             reader.onload = (ev) => resolve(ev.target.result);
                             reader.onerror = (err) => reject(err);
-                            reader.readAsDataURL(file);
+                            reader.readAsDataURL(uploadInput.files[0]);
                         });
                     } catch (readErr) {
                         console.error("画像の読み込みに失敗:", readErr);
@@ -2059,62 +2183,47 @@ AIっぽい演出があれば、
                         return;
                     }
                 }
+                if (has('botu-btn') && !confirm("この記事をボツ（削除扱い）にしてもよろしいですか？")) return;
 
-                e.target.disabled = true;
-                const originalText = e.target.innerHTML;
-                e.target.innerHTML = "⏳ 送信中...";
+                button.disabled = true;
+                const originalText = button.innerHTML;
+                button.innerHTML = "⏳ 送信中...";
+                const update = (status) => gasPost({ action: 'update', rowId, snsText, status });
 
                 try {
-                    // 1. スプレッドシートのステータスを更新する通信
-                    //    GASの/execはPOSTのレスポンスにCORSヘッダを返さないため no-cors で投げる。
-                    //    no-corsだとレスポンス本文は読めない（opaque）ので、投げっぱなしで成功扱いにする。
-                    try {
-                        await fetch(GAS_URL, {
-                            method: 'POST',
-                            mode: 'no-cors',
-                            body: JSON.stringify({
-                                action: "update",
-                                rowId: rowId,
-                                snsText: snsText,
-                                blogText: "",
-                                status: actionStatus
-                            })
-                        });
-                    } catch (e1) {
-                        // ステータス更新が失敗しても、下のMake送信は必ず試す
-                        console.warn("ステータス更新の送信に失敗（Make送信は続行）:", e1);
+                    if (has('queue-btn') || has('requeue-btn')) {
+                        // 「要確認」からの予約し直しは、いったん承認待ちに戻してから予約する
+                        if (has('requeue-btn')) await update('AI承認待ち');
+                        await queueRows([rowId]);
+                        button.disabled = false;
+                        button.innerHTML = originalText;
+                        return;
                     }
-
-                    // 2. 「承認済み」の場合のみ、画像＋テキストをMake(Threads)へ送信する
-                    if (actionStatus === "承認済み") {
-                        e.target.innerHTML = "⏳ Makeへ送信中...";
-
-                        await fetch(GAS_URL, {
-                            method: 'POST',
-                            mode: 'no-cors',
-                            body: JSON.stringify({
-                                image: base64Image,
-                                text: snsText,
-                                // 即時投稿の想定。文字列"now"はMake側で日時パースできないため現在時刻のISO文字列を渡す
-                                time: new Date().toISOString(),
-                                sns: 'threads'
-                            })
-                        });
-                    }
-
-                    if (actionStatus === "ボツ") {
-                        alert("ボツにしました");
-                    } else if (actionStatus === "承認済み") {
-                        alert("承認しました！Makeを通じてThreadsへ自動投稿されます✨\n（反映されない場合はMake.comの実行履歴を確認してください）");
-                    } else {
-                        alert("保存しました。");
+                    if (has('botu-btn')) {
+                        await update('ボツ');
+                        alert('ボツにしました');
+                    } else if (has('unqueue-btn')) {
+                        await update('AI承認待ち');
+                        alert('予約を取り消しました。');
+                    } else if (has('posted-btn')) {
+                        await update('投稿済み');
+                        alert('「投稿済み」にしました。');
+                    } else if (has('save-btn')) {
+                        // 保存では状態を変えない（古い「未承認」は承認待ちに直す）
+                        await update(currentStatus === '未承認' ? 'AI承認待ち' : currentStatus);
+                        alert('保存しました。');
+                    } else if (has('approve-btn')) {
+                        await update('承認済み');
+                        button.innerHTML = "⏳ Makeへ送信中...";
+                        await gasPost({ image: base64Image, text: snsText, time: new Date().toISOString(), sns: 'threads' });
+                        alert("Makeへ送りました。\n実際に投稿されたかは、Make.comの実行履歴とThreadsで確認してください。");
                     }
                     loadDashboardData(); // 再読み込み
                 } catch(error) {
                     console.error("Dashboard update error:", error);
                     alert("更新に失敗しました。\n詳細: " + error.message);
-                    e.target.disabled = false;
-                    e.target.innerHTML = originalText;
+                    button.disabled = false;
+                    button.innerHTML = originalText;
                 }
             });
         });

@@ -285,6 +285,17 @@ t_reset({ GEMINI_API_KEY: 'gk' }, [T_HEADER], function (url, opts) {
 runAutonomousAgent();
 check('P: 長い文は短縮を頼んで採用', t_env.data.length === 2 && String(t_env.data[1][1]).indexOf('短くしました') >= 0, t_env.data.length + JSON.stringify(t_env.logs));
 
+// ---------- KINが違う記事は予約も投稿もできない ----------
+check('S: 理由(空/長すぎ/KIN違い/正常)', postBlockReason_('', 'Jimin & V') && postBlockReason_(T_LONG, 'Jimin & V') && postBlockReason_('KIN 242', 'Jimin & V').indexOf('242') >= 0 && postBlockReason_('KIN 173とKIN251', 'Jimin & V') === '' && postBlockReason_('数字なし', 'Jimin & V') === '');
+check('S: メンバーが読めない時はKINを判定しない', postBlockReason_('KIN 242', 'だれか & だれか') === '');
+t_reset({}, [T_HEADER, t_row('AI承認待ち', 'ジミンはKIN 242'), t_row('未承認', 'ジミンはKIN 173')]);
+var rq = JSON.parse(doPost({ postData: { contents: JSON.stringify({ action: 'queue', rowIds: [2, 3] }) } }).s);
+check('S: queue はKIN違いを除外し理由を返す', JSON.stringify(rq.queued) === '[3]' && rq.skipped[0].reason.indexOf('242') >= 0 && t_env.data[1][3] === 'AI承認待ち', JSON.stringify(rq));
+check('S: 旧「未承認」(上書き保存した行)も予約できる', t_env.data[2][3] === '投稿待ち', t_env.data[2][3]);
+t_reset({ THREADS_USER_ID: '123', THREADS_ACCESS_TOKEN: 'tok' }, [T_HEADER, t_row('投稿待ち', 'ジミンはKIN 242'), t_row('投稿待ち', 'ジミンはKIN 173')], t_threadsOk);
+autoPostNext();
+check('S: シートに手で予約されたKIN違いは投稿しない', t_env.data[1][3] === '投稿失敗' && t_env.data[2][3] === '投稿済み' && t_env.fetches[0].opts.payload.text === 'ジミンはKIN 173', t_env.data[1][3] + '/' + t_env.data[2][3]);
+
 // ---------- トリガー ----------
 t_reset({}, [[]]);
 t_env.triggers = [t_trig('runAutonomousAgent'), t_trig('runAutonomousAgent'), t_trig('someOtherFunction')];

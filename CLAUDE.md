@@ -30,7 +30,9 @@ GAS 記事づくり(runAutonomousAgent, 1日4回) → シート(AI承認待ち)
 - ThreadsのAPIは「箱を作る→約30秒待つ（画像）→公開」。ホストは `graph.threads.com`（公式ドキュメント記載）。
   長期トークンは**60日で失効**。`refreshThreadsToken`（毎日）が30日たったら更新する。
 - 失敗・要確認・投稿待ち切れ・投稿待ち残り少は **メール通知**（1日1回まで）。宛先は `ALERT_EMAIL` か持ち主。
-- ダッシュボードの承認ボタンは `mode:'no-cors'` で送るため、サイトから成功/失敗は読めない（結果はシートのK・L列とメール）。
+- ダッシュボードは `gasPost()` で書き込み、**返事を読める**（GASのPOST応答はCORS許可ヘッダ付き＝2026-12に実測。以前の「読めない」は誤り）。
+  古いGASは `action:"queue"` に `queued` を返さないので、それで未デプロイを見分ける。シートの文字は必ず `escapeHtml` して画面に出す（合言葉を localStorage に持つため）。
+- 予約できない記事（500字超・KINがサイトの表と違う）は、サイトとGASの両方で弾く（`postBlockReason`／`postBlockReason_`）。
 
 ## セキュリティ（重要）
 - GASのURLは公開された `script.js` に書いてあり、**誰でも書き込める**。自動投稿では「書き換え＝勝手に投稿」になる。
@@ -62,7 +64,7 @@ GAS 記事づくり(runAutonomousAgent, 1日4回) → シート(AI承認待ち)
 - `image_assets.js`（約30MB）は画像のBase64。画像を足したら作り直しが必要。中身は読み込まない。
 
 ## テスト方法（nodeが無い環境）
-- **GAS**：`powershell -NoProfile -ExecutionPolicy Bypass -File tests\run_gas_tests.ps1`（92件。偽のスプレッドシート・通信・メールで動かす）。
+- **GAS**：`powershell -NoProfile -ExecutionPolicy Bypass -File tests\run_gas_tests.ps1`（97件。偽のスプレッドシート・通信・メールで動かす）。
   GASを変えたら必ず実行し、新しい振る舞いにはテストを足す。安全装置を外すと失敗することも確認する（変異テスト）。
 - **サイト**：画面なしのEdge（`--headless=new --dump-dom` や `--remote-debugging-port`）で index.html を開いて確認する。
   GASの返事は `window.fetch` を差し替えたダミーデータで代用できる。
