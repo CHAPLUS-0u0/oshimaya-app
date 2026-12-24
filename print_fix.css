@@ -61,6 +61,9 @@
 }
 
 
+/* Starter の依頼者の写真：白いフチごと丸くする（四角のままだと左右と上が欠けて見える） */
+#page-starter .st-avatar img { border-radius: 50% !important; }
+
 /* ===== Soul 1枚目: 依頼者と推しの 写真・名前・KIN を同じ段にそろえる ===== */
 #page-soul-1 .sl-relation-center {
   display: grid; grid-template-columns: 220px auto 220px; grid-template-rows: repeat(3, auto);

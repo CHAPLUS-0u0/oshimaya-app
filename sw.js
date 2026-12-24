@@ -1,4 +1,4 @@
-const CACHE_NAME = 'oshimaya-v10';
+const CACHE_NAME = 'oshimaya-v11';
 const urlsToCache = [
   './',
   './index.html',
