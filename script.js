@@ -825,7 +825,10 @@ function populateMini(userName, userKin, userSeal, userTone, userImgPath, best, 
     setEl('mn-user-tag', sealData.tag);
     setImg('mn-oshi-img', getOshiImgSrc(best));
     setEl('mn-oshi-name', best.name);
-    setEl('mn-oshi-kin', mKin(best));
+    const bestSeal = getSealNumber(best.kin);
+    setEl('mn-oshi-kin', best.kin);
+    setEl('mn-oshi-seal', `${getSealName(bestSeal)} × 音${(best.kin % 13) || 13}`);
+    setEl('mn-oshi-tag', MAYA_SEAL_DATA[bestSeal - 1].tag);
     setEl('mn-relation-label', best.emotionTag);
     setEl('mn-relation-type', best.type);
     setEl('mn-relation-desc', best.desc);

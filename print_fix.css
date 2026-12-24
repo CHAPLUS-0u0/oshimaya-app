@@ -61,18 +61,36 @@
 }
 
 
+/* ===== Soul 1枚目: 依頼者と推しの 写真・名前・KIN を同じ段にそろえる ===== */
+#page-soul-1 .sl-relation-center {
+  display: grid; grid-template-columns: 220px auto 220px; grid-template-rows: repeat(3, auto);
+  justify-content: center; column-gap: 24px;
+}
+#page-soul-1 .sl-you-side,
+#page-soul-1 .sl-oshi-side {
+  grid-row: 1 / span 3; display: grid; grid-template-rows: subgrid;
+  justify-items: center; align-items: center;
+}
+#page-soul-1 .sl-arrow-area { grid-row: 1 / span 3; align-self: center; }
+/* 依頼者の写真は少しだけ大きく（推し135pxより小さめ） */
+#page-soul-1 .sl-you-img-wrapper { width: 112px !important; height: 112px !important; }
+#page-soul-1 .sl-you-img { width: 142px !important; height: 142px !important; }
+
 /* ===== Mini Plan（無料お試し）: 自分＋相性1位の1枚 ===== */
 #page-mini {
   background: url('images/bg-starter.png') center center / 100% 100% no-repeat;
   min-height: 0;
   padding: 30px 36px 28px 36px;
 }
+/* 左右の写真・名前・KIN・紋章・タイプは、同じ段にそろえる（subgrid） */
 .mn-pair {
-  display: flex; align-items: stretch; justify-content: center; gap: 14px;
+  display: grid; grid-template-columns: 265px auto 265px; grid-template-rows: repeat(5, auto);
+  justify-content: center; column-gap: 14px;
   margin: 16px 0 16px;
 }
 .mn-side {
-  flex: 0 0 265px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  grid-row: 1 / span 5; display: grid; grid-template-rows: subgrid;
+  justify-items: center; align-items: center; text-align: center;
   background: rgba(255,255,255,0.85); border: 2px solid rgba(255,182,206,0.45);
   border-radius: 20px; padding: 20px 12px 18px; position: relative;
 }
@@ -89,11 +107,13 @@
 }
 .mn-img-wrap img { width: 100%; height: 100%; object-fit: cover; }
 .mn-oshi img { object-position: top center; transform: scale(1.2); }
+/* 依頼者の絵はまわりに余白があるので、少しだけ大きく見せる（推しほどは寄せない） */
+.mn-you img { transform: scale(1.22); transform-origin: 50% 42%; }
 .mn-name { font-size: 24px; font-weight: bold; color: #333; }
 .mn-kin { font-size: 26px; color: #f472b6; font-weight: bold; }
 .mn-seal { font-size: 15px; color: #7c3aed; font-weight: bold; margin: 2px 0; }
 .mn-side .st-tag { font-size: 14px; padding: 5px 14px; }
-.mn-center { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; flex: 0 0 auto; }
+.mn-center { grid-row: 1 / span 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; flex: 0 0 auto; }
 .mn-label {
   background: linear-gradient(135deg, #f9a8d4, #c084fc); color: #fff; font-weight: bold;
   font-size: 14px; padding: 6px 12px; border-radius: 20px; white-space: nowrap;
