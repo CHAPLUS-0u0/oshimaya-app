@@ -693,7 +693,7 @@ body {
     
     @page {
         size: A4 portrait;
-        margin: 5mm !important;
+        margin: 0 !important;
     }
 
     body {

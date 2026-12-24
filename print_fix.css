@@ -34,14 +34,14 @@
     }
 
     /* ② 白い余白対策：
-       各ページを用紙1枚の高さにほぼいっぱいにして、背景が下端近くまで届くようにする。
+       各ページを用紙1枚の高さにほぼいっぱいにして、背景が下端まで届くようにする。
        ・.canvas-wrapper に画面用の zoom:0.8 が掛かったまま印刷されるので、
-         その分を逆算した値で指定している（355mm × 0.8 ＝ 紙面で約284mm ≒ A4の高さの96%）。
-       ・これ以上大きくすると、ページ数が倍になる（各ページの後ろに白紙が1枚できる）ことを
-         実測で確認済み（358mmまでOK、360mmからNG）。
-       ・style.css の .canvas-wrapper の zoom を変えたら、ここの値も合わせて直すこと。 */
+         その分を逆算した値で指定している（370mm × 0.8 ＝ 紙面で296mm ≒ A4の297mm）。
+       ・372mm以上にすると、各ページの後ろに白紙が1枚できる。
+       ・style.css の .canvas-wrapper の zoom を変えたら、ここの値も合わせて直すこと。
+       ・ふだんの保存は「PDFで保存」ボタン（export.js）。ここは Ctrl+P で印刷する時の調整。 */
     .plan-page.print-active {
-        min-height: 355mm !important;
+        min-height: 370mm !important;
     }
     #image-gen-view {
         overflow: visible !important;

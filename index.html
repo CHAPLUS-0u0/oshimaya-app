@@ -4,9 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>推し×マヤ暦 診断カード生成ツール</title>
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 <link rel="stylesheet" href="style_v8.css?v=2">
-<link rel="stylesheet" href="print_fix.css?v=2">
+<link rel="stylesheet" href="print_fix.css?v=3">
+<link rel="stylesheet" href="mobile.css?v=1">
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&family=Yomogi&family=Kiwi+Maru:wght@400;500&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <link rel="manifest" href="manifest.json">
@@ -80,7 +81,9 @@
     <button id="save-new-oshi-btn" style="width:100%; padding:8px; background-color:#db2777; color:white; border:none; border-radius:4px; font-weight:bold; cursor:pointer;">リストに保存して選択</button>
   </div>
   <button id="generate-btn" class="primary-btn">診断＆カード生成 ✨</button>
-  <button id="print-btn" class="secondary-btn" style="margin-top:10px;">PDF印刷 🖨️</button>
+  <button id="save-pdf-btn" class="secondary-btn" style="margin-top:10px;">PDFで保存 📄</button>
+  <button id="save-img-btn" class="secondary-btn" style="margin-top:10px;">画像で保存 🖼️</button>
+  <p id="save-status" style="font-size:12px; font-weight:bold; text-align:center; margin-top:8px; min-height:1em;"></p>
 
   
 
@@ -647,7 +650,8 @@
 </div>
 <!-- カスタムスクリプト群 -->
 <script src="image_assets.js?v=15"></script>
-<script src="script.js?v=17"></script>
+<script src="script.js?v=18"></script>
+<script src="export.js?v=1"></script>
 <script>
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {

@@ -1,10 +1,12 @@
-const CACHE_NAME = 'oshimaya-v8';
+const CACHE_NAME = 'oshimaya-v9';
 const urlsToCache = [
   './',
   './index.html',
   './style.css',
   './style_v8.css',
   './script.js',
+  './export.js',
+  './mobile.css',
   './manifest.json',
   './images/icon-192.png',
   './images/icon-512.png'

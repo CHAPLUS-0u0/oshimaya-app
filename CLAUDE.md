@@ -54,10 +54,12 @@ GAS 記事づくり(runAutonomousAgent, 1日4回) → シート(AI承認待ち)
 - 顔立ちは「あらかじめ共有した基本キャラ画像」に合わせ、髪型・髪色はカードの入力欄（人物A/B）で上書きする。
 - 実在人物への似せ方の指示を工夫して制限を回避するような書き方はしない。
 
-## 印刷（PDF）
-- `print_fix.css` は style.css / style_v8.css の**後**に読み込む。
-- `.canvas-wrapper` に画面用 `zoom:0.8` が掛かったまま印刷される。ページ高さは `min-height:355mm`
-  （358mmまでOK、360mmから各ページの後ろに白紙ページができる＝実測）。zoomを変えたらここも直す。
+## 保存（PDF・画像）と印刷
+- 「PDFで保存」「画像で保存」は `export.js`。html2canvas で画面のカードを写し、1カード＝A4 1枚に収める
+  （印刷設定や端末に左右されない）。写し取りが対応していないCSS（`object-fit`、グラデーション文字）は `onclone` で置き換える。
+- Ctrl+P の印刷は予備。`print_fix.css` は style.css / style_v8.css の**後**に読み込む。
+  `.canvas-wrapper` に `zoom:0.8` が掛かったまま印刷されるので、ページ高さは `min-height:370mm`（紙面296mm）。
+- 画面の大きさ合わせは `mobile.css` と `export.js` の `fitPreview`（`--preview-zoom`）。
 
 ## サイト・キャッシュ
 - `sw.js`（Service Worker）はネット優先。CSS/JSを変えたら `index.html` の `?v=` と `sw.js` の `CACHE_NAME` も上げる。

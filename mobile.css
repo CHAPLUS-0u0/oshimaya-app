@@ -1,0 +1,43 @@
+/* =============================================
+   画面の大きさに合わせる調整（印刷には影響しない）
+   カードの縮み具合（--preview-zoom）は export.js が画面幅から計算する。
+   ============================================= */
+@media screen {
+    .canvas-wrapper {
+        zoom: var(--preview-zoom, 0.8);
+    }
+}
+
+/* スマホ・縦長の画面：入力欄を上、カードを下に並べる */
+@media screen and (max-width: 900px) {
+    body {
+        display: block;
+    }
+    .app-container {
+        flex-direction: column;
+    }
+    .control-panel {
+        width: 100%;
+        padding: 1.25rem 1rem;
+    }
+    .control-panel h1 {
+        margin-bottom: 1rem;
+    }
+    .preview-area {
+        width: 100%;
+        min-width: 0;
+        padding: 12px 8px;
+        overflow: visible;
+    }
+    .canvas-wrapper {
+        min-width: 0;
+        width: 794px !important; /* 縮める前の大きさ。zoom で画面幅に収まる */
+        padding-bottom: 0 !important;
+    }
+    .text-output-area {
+        max-width: 100% !important;
+    }
+    #dashboard-view {
+        padding: 16px 12px !important;
+    }
+}

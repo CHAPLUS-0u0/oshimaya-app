@@ -585,9 +585,8 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    planSelect.addEventListener('change', (e) => {
-        oshiSelect.disabled = (e.target.value !== 'high');
-        if (e.target.value !== 'high') oshiSelect.value = "";
+    // 推しはどのプランでも選べる（ランキングは、選んだ推しのグループが対象になる）
+    planSelect.addEventListener('change', () => {
         generateCard(); // プランが変更されたら自動生成
     });
 
@@ -596,14 +595,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (oshiSelect) oshiSelect.addEventListener('change', generateCard);
 
     generateBtn.addEventListener('click', generateCard);
-
-    const printBtn = document.getElementById('print-btn');
-    if (printBtn) {
-        printBtn.addEventListener('click', () => {
-            alert("【PDF保存のコツ】\n送信先を「PDFに保存」にしてください。\n「背景のグラフィック」にチェックを入れると綺麗に色が出ます！");
-            window.print();
-        });
-    }
+    // PDF・画像の保存ボタンは export.js
 
     setTimeout(generateCard, 100);
 });
@@ -664,7 +656,9 @@ function getOshiImgSrc(m) {
         }
     } else {
         const groupFolder = m.group || 'Others';
-        rawSrc = `images/${groupFolder}/${m.name}.png`;
+        // 画像のファイル名は登録キー（例：Ken.png）。表示名（小島健）とは違うことがある
+        const fileKey = m.key || Object.keys(oshiData).find(k => oshiData[k].name === m.name) || m.name;
+        rawSrc = `images/${groupFolder}/${fileKey}.png`;
     }
     
     // Base64アセットが読み込まれている場合はそちらを優先（CORS/Tainted Canvas回避）
@@ -727,7 +721,7 @@ function generateCard() {
 
     let rankings = groupKeys.map(key => {
         const k = oshiData[key].kin;
-        const rel = getRelationship(userKin, k);
+        const rel = getRelationship(userKin, k, oshiData[key].name, oshiData[key].trait);
         return { key, name: oshiData[key].name, kin: k, trait: oshiData[key].trait,
                  score: rel.score, type: rel.type, desc: rel.desc,
                  oshiReason: rel.oshiReason, emotionTag: rel.emotionTag,
