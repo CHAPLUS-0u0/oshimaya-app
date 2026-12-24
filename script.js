@@ -999,7 +999,9 @@ function getAdvice(type) {
 function generateDeliveryText(planType, userName, userKin, userSeal, userTone, rankings, targetMember, oshi, ep, sealData) {
     const planName = planType === 'mini' ? 'Mini Plan（お試し）' : planType === 'low' ? 'Starter Plan' : planType === 'mid' ? 'Feeling Plan' : 'Soul Plan';
     const kwSet = sealData.kwSet;
-    const header = `【 💜BTS 推し相性診断（${planName}） 】\n\nご依頼ありがとうございます✨\n${userName}さんとBTSメンバーとの感情相性を、マヤ暦を通して深く読み解いていきます🔮\n\n━━━━━━━━━━━━━━\n\n【 🌿あなたの基本タイプ 】\n\nKIN${userKin}「${userSeal} × 音${userTone}」\n\n━━━━━━━━━━━━━━\n`;
+    const groupName = oshi.group || (oshi.isCustom ? oshi.name : "BTS");
+    const withWhom = planType === 'high' ? oshi.name : `${groupName}メンバー`; // Soulは推し1人の占い
+    const header = `【 💜${groupName} 推し相性診断（${planName}） 】\n\nご依頼ありがとうございます✨\n${userName}さんと${withWhom}との感情相性を、マヤ暦を通して深く読み解いていきます🔮\n\n━━━━━━━━━━━━━━\n\n【 🌿あなたの基本タイプ 】\n\nKIN${userKin}「${userSeal} × 音${userTone}」\n\n━━━━━━━━━━━━━━\n`;
     const rankList = rankings.map((m, i) => {
         const med = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : "🔹";
         return `${med} ${i+1}位 ${m.name} (${m.score}%) - ${m.type}`;
@@ -1022,7 +1024,7 @@ function generateDeliveryText(planType, userName, userKin, userSeal, userTone, r
     } else {
         const whyAttracted = sealData.whyAttracted(targetMember.oshiReason);
 
-        body = `【 📝 全員ランキング 】\n\n${rankList}\n\n━━━━━━━━━━━━━━\n\n【 💜 本命推し深掘り：${oshi.name} 】\n\n【 🔮 関係性タイプ 】\n[${targetMember.emotionTag}]\n${targetMember.type}\n\n${targetMember.desc}\n\n【 💗 なぜ惹かれる？（感情深掘り） 】\n${whyAttracted}\n\n【 📖 実際のエピソード考察 】\n\n【 ${ep.ep1} 】\nあなたが${oshi.name}の「${ep.ep1}」に心を動かされるのは、あなた自身の${kwSet[0]}への感性がそこに強く共鳴するからです。\n\n【 ${ep.ep2} 】\n「${ep.ep2}」の場面は、あなたの${kwSet[2]}への渇望に深く刺さります。彼の姿に自分の感情が映し出されています。\n\n【 ${ep.ep3} 】\n「${ep.ep3}」──この瞬間にあなたが感じる愛おしさこそ、あなたと彼の感情の波長が合っている証拠です。\n\n【 💭 感情考察・沼る理由 】\n\nあなたが${oshi.name}に沼る理由は「${targetMember.emotionTag}」にあります。${targetMember.desc} 彼への感情は、あなたの心の中の${kwSet[0]}・${kwSet[2]}という核心的な欲求と完全に共鳴しています。この感情は弱さではなく、あなたの豊かな感性の証です♡\n\n【 💌 推し活アドバイス 】\n\n彼の「${oshi.trait}」という光を、あなたの人生の道標として活かしてみましょう。彼が輝くステージを全身で受け取り、その感動をあなた自身の創造性やエネルギーに変換することで、推し活はあなたの人生をより豊かで意味深いものにしてくれます✨ ${kwSet[0]}を大切に、毎日を前向きに歩んでください💜\n\n【 ✨ 結び 】\n\n最後に… ${oshi.name}との出会いは偶然ではなく、必然かもしれません。あなたの心が求める${kwSet[0]}・${kwSet[2]}・${kwSet[1]}、その全てが彼の存在の中にあります。今日もあなたの推し活が、かけがえのない輝きをもたらしてくれますように💜`;
+        body = `【 💜 本命推し深掘り：${oshi.name} 】\n\n【 🔮 関係性タイプ 】\n[${targetMember.emotionTag}]\n${targetMember.type}\n\n${targetMember.desc}\n\n【 💗 なぜ惹かれる？（感情深掘り） 】\n${whyAttracted}\n\n【 📖 実際のエピソード考察 】\n\n【 ${ep.ep1} 】\nあなたが${oshi.name}の「${ep.ep1}」に心を動かされるのは、あなた自身の${kwSet[0]}への感性がそこに強く共鳴するからです。\n\n【 ${ep.ep2} 】\n「${ep.ep2}」の場面は、あなたの${kwSet[2]}への渇望に深く刺さります。彼の姿に自分の感情が映し出されています。\n\n【 ${ep.ep3} 】\n「${ep.ep3}」──この瞬間にあなたが感じる愛おしさこそ、あなたと彼の感情の波長が合っている証拠です。\n\n【 💭 感情考察・沼る理由 】\n\nあなたが${oshi.name}に沼る理由は「${targetMember.emotionTag}」にあります。${targetMember.desc} 彼への感情は、あなたの心の中の${kwSet[0]}・${kwSet[2]}という核心的な欲求と完全に共鳴しています。この感情は弱さではなく、あなたの豊かな感性の証です♡\n\n【 💌 推し活アドバイス 】\n\n彼の「${oshi.trait}」という光を、あなたの人生の道標として活かしてみましょう。彼が輝くステージを全身で受け取り、その感動をあなた自身の創造性やエネルギーに変換することで、推し活はあなたの人生をより豊かで意味深いものにしてくれます✨ ${kwSet[0]}を大切に、毎日を前向きに歩んでください💜\n\n【 ✨ 結び 】\n\n最後に… ${oshi.name}との出会いは偶然ではなく、必然かもしれません。あなたの心が求める${kwSet[0]}・${kwSet[2]}・${kwSet[1]}、その全てが彼の存在の中にあります。今日もあなたの推し活が、かけがえのない輝きをもたらしてくれますように💜`;
     }
 
     const footer = `\n\n━━━━━━━━━━━━━━\n\n※当診断は感性の親和性・感情の波長を基にした情緒的な推し活診断です。それぞれの個性を愛し、毎日を前向きに輝かせるためにお役立てください💜`;
@@ -1039,10 +1041,12 @@ function generateDeliveryText(planType, userName, userKin, userSeal, userTone, r
         const introText = includeIntro ? `私のマヤ暦基本タイプは「${userSeal}」✨\n` : '';
         if (planType === 'low') {
             snsBody = `${introText}最も感情が共鳴するメンバーTOP3は…\n🥇 ${rankings[0].name} (${rankings[0].score}%)\n🥈 ${rankings[1].name}\n🥉 ${rankings[2].name}\n\n特に ${rankings[0].name} とは【${rankings[0].emotionTag}】で、無意識に惹かれ合っちゃう関係性みたいです♡`;
+        } else if (planType === 'high') {
+            snsBody = `${introText}推しの ${targetMember.name} との相性は ${targetMember.score}% でした！\n【${targetMember.emotionTag}】な関係性で、${targetMember.type}の絆で繋がっているみたいです♡`;
         } else {
-            snsBody = `${introText}最も感情が共鳴するメンバーは ${rankings[0].name} (${rankings[0].score}%) でした！\n【${rankings[0].emotionTag}】な関係性で、お互いの感情の波長がピッタリ合うみたいです♡\n${targetMember ? `「${targetMember.type}」の絆でさらに深く繋がれるかも🔮` : ''}`;
+            snsBody = `${introText}最も感情が共鳴するメンバーは ${rankings[0].name} (${rankings[0].score}%) でした！\n【${rankings[0].emotionTag}】な関係性で、お互いの感情の波長がピッタリ合うみたいです♡\n${rankings[0].type}の絆でさらに深く繋がれるかも🔮`;
         }
-        const snsText = `🔮 推しマヤ相性診断 🔮\n私と「${oshi.group || oshi.name}」の相性を診断してみたよ！\n\n${snsBody}\n\nみんなも推しとの相性をチェックしてみてね👇\n#推しマヤ #推し活 #マヤ暦 #${oshi.name}`;
+        const snsText = `🔮 推しマヤ相性診断 🔮\n私と「${planType === 'high' ? oshi.name : groupName}」の相性を診断してみたよ！\n\n${snsBody}\n\nみんなも推しとの相性をチェックしてみてね👇\n#推しマヤ #推し活 #マヤ暦 #${oshi.name}`;
         snsTextEl.value = snsText;
     }
 
